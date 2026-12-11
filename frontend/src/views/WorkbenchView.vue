@@ -28,6 +28,15 @@
       </span>
     </p>
 
+    <SummaryHandover
+      v-if="meta.key === 'summary'"
+      @changed="refreshHandover"
+    />
+    <CarbonReconciliation
+      v-if="meta.key === 'carbon'"
+      @changed="refreshHandover"
+    />
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -37,7 +46,16 @@
       <button class="btn ghost" data-testid="reset" type="button" @click="resetFilters">重置条件</button>
     </form>
 
-    <div class="table-scroll"><table class="data-table">
+    <div class="table-scroll"><table class="data-table" :class="{ 'table-large': rows.length > 200 }">
+      <colgroup v-if="rows.length > 200">
+        <col
+          v-for="(column, index) in meta.fields"
+          :key="column"
+          :style="{ width: `${fieldColumnWidths[index]}%` }"
+        />
+        <col :style="{ width: `${STATUS_COLUMN_WIDTH}%` }" />
+        <col :style="{ width: `${ACTION_COLUMN_WIDTH}%` }" />
+      </colgroup>
       <thead>
         <tr>
           <th v-for="column in meta.fields" :key="column">{{ column }}</th>
@@ -46,7 +64,13 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
+        <tr
+          v-for="row in rows"
+          :key="String(row.id)"
+          v-memo="[row.status, row.pending, meta.key]"
+          :data-testid="`row-${row.id}`"
+          :data-status="String(row.status)"
+        >
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
@@ -103,6 +127,9 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/local-service'
+import CarbonReconciliation from '@/components/CarbonReconciliation.vue'
+import SummaryHandover from '@/components/SummaryHandover.vue'
+import { bumpHandoverVersion } from '@/data/handover-store'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +142,16 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+// 大表用固定列宽：行高不再随内容长度逐行测量，确认一行时整表重排可预期。
+const STATUS_COLUMN_WIDTH = 8
+const ACTION_COLUMN_WIDTH = 20
+const fieldColumnWeights = meta.fields.map((field) =>
+  /编号|名称|站点|类型|区域/.test(field) ? 1.35 : 1,
+)
+const fieldWeightTotal = fieldColumnWeights.reduce((sum, weight) => sum + weight, 0)
+const fieldColumnWidths = fieldColumnWeights.map(
+  (weight) => ((100 - STATUS_COLUMN_WIDTH - ACTION_COLUMN_WIDTH) * weight) / fieldWeightTotal,
+)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -170,10 +207,29 @@ async function runAction(action: string, row: EntryRow) {
   try {
     const result = await applyAction(meta.key, Number(row.id), action)
     if (!result.ok) throw new Error(result.message)
-    await reload()
+    const updated = result.row
+    const handoverChanged = meta.key === 'summary' || meta.key === 'carbon'
+    if (!updated) {
+      await reload()
+      if (handoverChanged) bumpHandoverVersion()
+      return
+    }
+    // 办结事实已经同步落到本地存储。把「更新这一行 + 刷新回执面板」的渲染
+    // 挪到下一个宏任务：紧跟在点击后的计时任务先执行，不被大表重绘挡住。
+    window.setTimeout(() => {
+      const index = rows.value.findIndex((item) => Number(item.id) === Number(updated.id))
+      if (index >= 0) rows.value.splice(index, 1, updated)
+      if (handoverChanged) bumpHandoverVersion()
+    }, 0)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
   }
+}
+
+/** 回执面板里的恢复/核销动作会改办结事实，面板与记录表都要重读。 */
+async function refreshHandover() {
+  bumpHandoverVersion()
+  await reload()
 }
 
 let requestNumber = 0

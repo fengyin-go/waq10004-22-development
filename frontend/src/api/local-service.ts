@@ -2,6 +2,7 @@ import { MODULE_BY_KEY } from '@/data/modules'
 import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
 import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
 import { domainFor } from '@/domain'
+import { confirmSummaryEntry, handoverStats, recoverHandover } from '@/domain/handover'
 
 // 会写进数据的「往回走」动作：命中就把这条记录标成异常态，看板上能一眼看出来。
 const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
@@ -54,6 +55,10 @@ export function runAction(key: string, id: number, action: string): ActionResult
   if (!target) {
     return { ok: false, message: `${meta.entity}没有登记「${action}」这个动作` }
   }
+  if (key === 'summary' && action === '确认记录') {
+    // 年度汇总确认会同时写办结事实与年度交班回执，来回执模块统一处理。
+    return confirmSummaryEntry(id)
+  }
   const rows = listRows(key)
   const index = rows.findIndex((row) => Number(row.id) === id)
   if (index < 0) {
@@ -76,7 +81,7 @@ export function runAction(key: string, id: number, action: string): ActionResult
   const next = [...rows]
   next[index] = updated
   saveRows(key, next)
-  return { ok: true, message: `${meta.entity}已${action}，当前状态「${target}」` }
+  return { ok: true, message: `${meta.entity}已${action}，当前状态「${target}」`, row: updated }
 }
 
 export function resetModule(key: string): PageResult {
@@ -135,6 +140,9 @@ export function loadOverview(): OverviewResult {
   ]
   return { cards, modules }
 }
+
+export { handoverStats, recoverHandover }
+
 
 
 export function getOverview() {

@@ -176,6 +176,20 @@ h2 {
   border-radius: 10px;
   background: white;
 }
+/* 大表（如 2400 条年度汇总）：固定列宽 + 屏幕外行跳过渲染，
+   确认一行时不再为其余两千多行重新测量内容宽度和重排。 */
+.table-large {
+  table-layout: fixed;
+}
+.table-large th,
+.table-large td {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.table-large tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 63px;
+}
 .data-table th,
 .data-table td {
   border: 0;
@@ -253,3 +267,118 @@ h2 {
 }
 .status-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 .legend-item { background: #eef2f7; border-radius: 999px; padding: 2px 10px; }
+
+/* 年度交班回执 / 碳库对账 */
+.handover-panel {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 15px 0;
+}
+.handover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.handover-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.handover-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 62ch;
+}
+.handover-stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.handover-stats span {
+  background: #eef3ee;
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.handover-stats .warn {
+  background: #fdf0e3;
+  color: #8a4b12;
+}
+.handover-recover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 12px 0;
+}
+.handover-recover label span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.handover-recover input,
+.handover-table select {
+  font: inherit;
+  border: 1px solid #9eafa4;
+  border-radius: 6px;
+  padding: 8px;
+  min-width: 16em;
+}
+.handover-table select {
+  min-width: 12em;
+  padding: 5px 8px;
+}
+.handover-message {
+  font-size: 12px;
+  color: #194b3c;
+  background: #eafaef;
+  border: 1px solid #c6e6cf;
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin: 0;
+}
+.handover-table td.warn {
+  color: #8a4b12;
+  font-weight: 600;
+}
+.handover-empty {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+.handover-table .muted {
+  color: var(--muted);
+}
+.handover-list {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.handover-list .handover-table {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.handover-table th,
+.handover-table td {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.handover-table th {
+  background: #e6ede7;
+  color: #344e40;
+  white-space: nowrap;
+}
+.handover-table td {
+  min-width: 6.5em;
+}
+.handover-table .link {
+  min-height: 32px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
